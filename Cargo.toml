@@ -1,0 +1,32 @@
+[package]
+name = "ferriskey-operator"
+description = "Kubernetes operator for FerrisKey"
+version = "0.1.0"
+edition = "2024"
+license = "Apache-2.0"
+repository = "https://github.com/ferriskey/operator"
+publish = false
+
+[dependencies]
+anyhow = "1.0.98"
+futures = "0.3.31"
+k8s-openapi = { version = "0.28.0", features = ["latest", "schemars"] }
+kube = { version = "4.2.0", features = ["derive", "runtime", "client"] }
+rand = "0.10.3"
+rustls = { version = "0.23", features = ["aws-lc-rs"] }
+schemars = { version = "1.0.4", features = ["derive"] }
+serde = { version = "1.0.219", features = ["derive"] }
+serde_json = "1.0.140"
+thiserror = "2.0.12"
+tokio = { version = "1.45.1", features = ["macros", "rt-multi-thread", "signal"] }
+tracing = "0.1.41"
+tracing-subscriber = "0.3.19"
+
+[dev-dependencies]
+proptest = "1.7.0"
+serde-saphyr = "0.0.29"
+
+[profile.release]
+strip = "symbols"
+lto = "thin"
+codegen-units = 1

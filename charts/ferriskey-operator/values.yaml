@@ -1,0 +1,71 @@
+# -- Override the name of the release.
+nameOverride: ~
+
+crds:
+  # -- Install the FerrisKeyCluster CRD with the chart.
+  install: true
+  # -- Keep the CRD, and so every FerrisKeyCluster, when the chart is uninstalled.
+  keep: true
+
+rbac:
+  # -- Create the roles the operator needs: a ClusterRole when watchNamespaces is empty, one Role per watched namespace otherwise.
+  create: true
+
+# -- Namespaces where the operator reconciles FerrisKeyCluster resources. Empty watches the whole cluster.
+watchNamespaces: []
+
+image:
+  # -- Repository of the operator image.
+  repository: ghcr.io/ferriskey/ferriskey-operator
+  # -- Tag of the operator image. Defaults to the chart's appVersion.
+  tag: ~
+  # -- Pull policy of the operator image.
+  pullPolicy: IfNotPresent
+
+# -- Image pull secrets for the operator pod.
+imagePullSecrets: []
+
+serviceAccount:
+  # -- Create the service account of the operator.
+  create: true
+  # -- Name of the service account. Defaults to the release name.
+  name: ~
+  # -- Annotations on the service account.
+  annotations: {}
+
+# -- Extra environment variables for the operator container.
+env: []
+
+# -- Resources of the operator container.
+resources:
+  requests:
+    cpu: 50m
+    memory: 64Mi
+  limits:
+    memory: 256Mi
+
+# -- Security context of the operator pod.
+podSecurityContext:
+  runAsNonRoot: true
+  seccompProfile:
+    type: RuntimeDefault
+
+# -- Security context of the operator container.
+securityContext:
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
+  capabilities:
+    drop:
+      - ALL
+
+# -- Annotations on the operator pod.
+podAnnotations: {}
+# -- Labels on the operator pod.
+podLabels: {}
+
+# -- Node selector for the operator pod.
+nodeSelector: {}
+# -- Tolerations for the operator pod.
+tolerations: []
+# -- Affinity for the operator pod.
+affinity: {}

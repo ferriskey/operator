@@ -1,0 +1,9 @@
+apiVersion: v2
+name: ferriskey-operator
+description: Kubernetes operator that deploys FerrisKey from a FerrisKeyCluster resource
+type: application
+version: 0.1.0
+appVersion: "0.1.0"
+home: https://github.com/ferriskey/operator
+sources:
+  - https://github.com/ferriskey/operator

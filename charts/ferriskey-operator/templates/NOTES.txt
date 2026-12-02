@@ -1,0 +1,9 @@
+The FerrisKey operator runs in namespace {{ .Release.Namespace }}.
+{{- if .Values.watchNamespaces }}
+It reconciles FerrisKeyCluster resources in: {{ join ", " .Values.watchNamespaces }}.
+{{- else }}
+It reconciles FerrisKeyCluster resources in every namespace.
+{{- end }}
+
+Check a cluster with:
+  kubectl get ferriskeyclusters --all-namespaces

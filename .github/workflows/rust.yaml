@@ -1,0 +1,110 @@
+name: rust
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - .github/workflows/rust.yaml
+      - Cargo.toml
+      - Cargo.lock
+      - rust-toolchain.toml
+      - deny.toml
+      - src/**
+      - tests/**
+      - examples/**
+      - charts/**
+  pull_request:
+    paths:
+      - .github/workflows/rust.yaml
+      - Cargo.toml
+      - Cargo.lock
+      - rust-toolchain.toml
+      - deny.toml
+      - src/**
+      - tests/**
+      - examples/**
+      - charts/**
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: 0
+  RUSTFLAGS: "-D warnings"
+
+jobs:
+  fmt:
+    runs-on: ubuntu-latest
+    steps:
+      - name: checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: set up rust toolchain
+        uses: actions-rust-lang/setup-rust-toolchain@ecabd13d1c56bd1345c230e542e9144811ad706f
+        with:
+          cache: false
+
+      - name: check formatting
+        run: cargo fmt --all -- --check
+
+  check:
+    name: ${{ matrix.task }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - task: clippy
+            run: cargo clippy --all-targets --locked -- -D warnings
+          - task: test
+            run: cargo test --locked
+    steps:
+      - name: checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: set up rust toolchain
+        uses: actions-rust-lang/setup-rust-toolchain@ecabd13d1c56bd1345c230e542e9144811ad706f
+        with:
+          cache: false
+
+      - name: cache rust dependencies
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          shared-key: ${{ matrix.task }}
+          cache-on-failure: true
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+
+      - name: run ${{ matrix.task }}
+        run: ${{ matrix.run }}
+
+  chart:
+    runs-on: ubuntu-latest
+    env:
+      KUBECONFORM_IMAGE: ghcr.io/yannh/kubeconform:v0.8.0
+    steps:
+      - name: checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: set up helm
+        uses: azure/setup-helm@9bc31f4ebc9c6b171d7bfbaa5d006ae7abdb4310
+
+      - name: lint the chart
+        run: helm lint charts/ferriskey-operator
+
+      - name: validate the cluster-wide rendering
+        run: |
+          helm template ferriskey-operator charts/ferriskey-operator --namespace ferriskey-system \
+            | docker run --rm -i "$KUBECONFORM_IMAGE" -strict -summary -ignore-missing-schemas
+
+      - name: validate the namespaced rendering
+        run: |
+          helm template ferriskey-operator charts/ferriskey-operator --namespace ferriskey-system \
+            --set 'watchNamespaces={tenant-a,tenant-b}' \
+            | docker run --rm -i "$KUBECONFORM_IMAGE" -strict -summary -ignore-missing-schemas

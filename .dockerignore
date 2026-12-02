@@ -1,0 +1,6 @@
+.git
+.github
+target
+charts
+tests/e2e
+*.md

@@ -1,0 +1,17 @@
+apiVersion: ferriskey.rs/v1alpha1
+kind: FerrisKeyCluster
+metadata:
+  name: main
+spec:
+  version: "__VERSION__"
+  replicas: 1
+  database:
+    secretRef:
+      name: pg-app
+  api:
+    apiUrl: http://localhost:3333/api
+    webappUrl: http://localhost:8080
+    allowedOrigins:
+      - http://localhost:8080
+  admin:
+    email: admin@example.com
