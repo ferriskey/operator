@@ -209,3 +209,13 @@ jobs:
         run: |
           digest="$(jq -er '."containerimage.descriptor".digest' "${RUNNER_TEMP}/manifest.json")"
           cosign sign --yes "${IMAGE}@${digest}"
+
+  # The image named by the chart's appVersion now exists.
+  chart:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs:
+      - push-manifest
+    permissions:
+      contents: read
+      packages: write
+    uses: ./.github/workflows/chart.yaml

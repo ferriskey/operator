@@ -1,0 +1,89 @@
+name: chart
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - .github/workflows/chart.yaml
+      - charts/ferriskey-operator/**
+  workflow_call:
+  workflow_dispatch:
+
+# Queued, not cancelled: two runs close together would both see the version
+# as unpublished and both push it.
+concurrency:
+  group: chart-release
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  CHART: charts/ferriskey-operator
+  REGISTRY: oci://ghcr.io/ferriskey/charts
+  IMAGE: ghcr.io/ferriskey/ferriskey-operator
+
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: set up helm
+        uses: azure/setup-helm@9bc31f4ebc9c6b171d7bfbaa5d006ae7abdb4310
+
+      - name: log-in to ghcr
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ACTOR: ${{ github.actor }}
+        run: |
+          helm registry login ghcr.io --username "$ACTOR" --password-stdin <<< "$TOKEN"
+          docker login ghcr.io --username "$ACTOR" --password-stdin <<< "$TOKEN"
+
+      - name: read the chart versions
+        id: chart
+        run: |
+          version="$(yq -r .version "${CHART}/Chart.yaml")"
+          app_version="$(yq -r .appVersion "${CHART}/Chart.yaml")"
+          for value in "$version" "$app_version"; do
+            if [ -z "$value" ] || [ "$value" = "null" ]; then
+              echo "could not read version and appVersion from ${CHART}/Chart.yaml" >&2
+              exit 1
+            fi
+          done
+          echo "version=${version}" >> "$GITHUB_OUTPUT"
+          echo "app-version=${app_version}" >> "$GITHUB_OUTPUT"
+
+      # A published version is never overwritten. A chart whose appVersion
+      # names an image that does not exist yet is not published: the release
+      # tag builds that image, then calls this workflow again.
+      - name: decide whether to publish
+        id: decide
+        env:
+          VERSION: ${{ steps.chart.outputs.version }}
+          APP_VERSION: ${{ steps.chart.outputs.app-version }}
+        run: |
+          if helm show chart "${REGISTRY}/ferriskey-operator" --version "$VERSION" > /dev/null 2>&1; then
+            echo "::notice::chart ${VERSION} is already published"
+            echo "publish=false" >> "$GITHUB_OUTPUT"
+          elif ! docker buildx imagetools inspect "${IMAGE}:${APP_VERSION}" > /dev/null 2>&1; then
+            echo "::warning::chart ${VERSION} not published: image ${IMAGE}:${APP_VERSION} does not exist, push the tag v${APP_VERSION}"
+            echo "publish=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "publish=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: package and push the chart
+        if: steps.decide.outputs.publish == 'true'
+        env:
+          VERSION: ${{ steps.chart.outputs.version }}
+        run: |
+          helm package "$CHART" --destination "${RUNNER_TEMP}/chart"
+          helm push "${RUNNER_TEMP}/chart/ferriskey-operator-${VERSION}.tgz" "$REGISTRY"
