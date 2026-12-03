@@ -31,9 +31,10 @@ on:
         default: false
         description: "Whether to push the image"
 
+# A push run is never cancelled: it would leave pushed tags unsigned.
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
@@ -93,7 +94,7 @@ jobs:
           images: ${{ env.IMAGE }}
 
       - name: log-in to ghcr
-        if: inputs.push || startsWith(github.ref, 'refs/tags/v') || github.ref_name == github.event.repository.default_branch
+        if: github.event_name == 'push' || inputs.push
         uses: docker/login-action@81c6f93d4bc991e510b342a00b419b3bb4efc5c6 # v4.7.0
         with:
           registry: ghcr.io
@@ -114,10 +115,10 @@ jobs:
           # the manifest step merges, so the published image carries them.
           provenance: mode=max
           sbom: true
-          outputs: type=image,push-by-digest=true,name-canonical=true,push=${{ inputs.push || startsWith(github.ref, 'refs/tags/v') || github.ref_name == github.event.repository.default_branch }}
+          outputs: type=image,push-by-digest=true,name-canonical=true,push=${{ github.event_name == 'push' || inputs.push == true }}
 
       - name: prepare digest
-        if: inputs.push || startsWith(github.ref, 'refs/tags/v') || github.ref_name == github.event.repository.default_branch
+        if: github.event_name == 'push' || inputs.push
         env:
           DIGEST: ${{ steps.build.outputs.digest }}
         run: |
@@ -125,7 +126,7 @@ jobs:
           touch "${RUNNER_TEMP}/digests/${DIGEST#sha256:}"
 
       - name: upload digest
-        if: inputs.push || startsWith(github.ref, 'refs/tags/v') || github.ref_name == github.event.repository.default_branch
+        if: github.event_name == 'push' || inputs.push
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: digests-${{ runner.arch }}
@@ -150,7 +151,7 @@ jobs:
           key: buildx-${{ runner.arch }}-${{ github.sha }}
 
   push-manifest:
-    if: inputs.push || startsWith(github.ref, 'refs/tags/v') || github.ref_name == github.event.repository.default_branch
+    if: github.event_name == 'push' || inputs.push
     needs:
       - build
     runs-on: ubuntu-24.04
@@ -182,6 +183,8 @@ jobs:
         uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
         with:
           images: ${{ env.IMAGE }}
+          # Without this a release tag would move latest too.
+          flavor: latest=false
           tags: |
             type=semver,pattern={{version}}
             type=semver,pattern={{major}}.{{minor}}
@@ -195,15 +198,14 @@ jobs:
         working-directory: ${{ runner.temp }}/digests
         run: |
           # shellcheck disable=SC2046 # the tag flags and digest list are meant to split
-          docker buildx imagetools create $(jq -cr '.tags | map("-t " + .) | join(" ")' <<< "$DOCKER_METADATA_OUTPUT_JSON") $(printf "${IMAGE}@sha256:%s " *)
+          docker buildx imagetools create --metadata-file "${RUNNER_TEMP}/manifest.json" $(jq -cr '.tags | map("-t " + .) | join(" ")' <<< "$DOCKER_METADATA_OUTPUT_JSON") $(printf "${IMAGE}@sha256:%s " *)
 
       # Signing the index digest covers every tag pushed above. The digest is
-      # read back through the sha- tag, the only one no other run can move
-      # between the push and this step. Keyless: the signature is bound to
+      # the one this run wrote: a tag could already point to the index of
+      # another run on the same commit. Keyless: the signature is bound to
       # this workflow's OIDC identity and recorded in the Sigstore
       # transparency log. The README gives the verification command.
       - name: sign manifest
         run: |
-          ref="$(jq -er '.tags | map(select(test(":sha-[0-9a-f]+$"))) | first' <<< "$DOCKER_METADATA_OUTPUT_JSON")"
-          digest="$(docker buildx imagetools inspect "$ref" --format '{{json .Manifest}}' | jq -r .digest)"
+          digest="$(jq -er '."containerimage.descriptor".digest' "${RUNNER_TEMP}/manifest.json")"
           cosign sign --yes "${IMAGE}@${digest}"

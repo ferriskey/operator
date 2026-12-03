@@ -32,7 +32,7 @@ cosign verify ghcr.io/ferriskey/ferriskey-operator:<tag> \
   --certificate-identity-regexp '^https://github.com/ferriskey/operator/\.github/workflows/docker\.yaml@'
 ```
 
-Each commit on `main` publishes `sha-<commit>` and moves `latest`. A `v<version>` tag publishes `<version>`.
+Each commit on `main` that changes the image publishes `sha-<commit>` and moves `latest`. A `v<version>` tag publishes `<version>` and `sha-<commit>`.
 
 ## Create a cluster
 
