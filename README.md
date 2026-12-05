@@ -26,7 +26,7 @@ Set `watchNamespaces` to restrict the operator, and its RBAC, to a list of names
 
 ## Verify the image
 
-The image `ghcr.io/ferriskey/ferriskey-operator` is built for amd64 and arm64. It carries an SBOM and a provenance attestation, and is signed with cosign keyless:
+The image `ghcr.io/ferriskey/ferriskey-operator` is built for amd64 and arm64. It carries an SBOM and a provenance attestation, and is signed with cosign keyless. Verifying needs cosign 3 or later: cosign 2.4 reports `no signatures found`.
 
 ```bash
 cosign verify ghcr.io/ferriskey/ferriskey-operator:<tag> \
