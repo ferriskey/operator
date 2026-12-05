@@ -16,9 +16,11 @@ PostgreSQL is not managed. Ingress, `HTTPRoute` and FerrisKey objects (realms, c
 ## Install
 
 ```bash
-helm install ferriskey-operator charts/ferriskey-operator \
+helm install ferriskey-operator oci://ghcr.io/ferriskey/charts/ferriskey-operator \
   --namespace ferriskey-system --create-namespace
 ```
+
+Add `--version <chart version>` to pin the chart. To install from a clone, replace the `oci://` reference with `charts/ferriskey-operator`.
 
 Set `watchNamespaces` to restrict the operator, and its RBAC, to a list of namespaces.
 
@@ -77,3 +79,10 @@ cargo run --example crdgen        # after changing src/crd.rs
 ```
 
 The end to end script creates its own k3d cluster with its own kubeconfig and deletes it on exit. Set `KEEP_CLUSTER=1` to keep it.
+
+## Release
+
+1. Set the new version in `Cargo.toml` (`version`) and in `charts/ferriskey-operator/Chart.yaml` (`version` and `appVersion`), then merge.
+2. Push the tag `v<version>` on that commit.
+
+The tag publishes the image, then the chart. A change to the chart alone needs a new chart `version` and no tag: the merge to `main` publishes it.
