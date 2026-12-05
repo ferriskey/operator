@@ -22,6 +22,18 @@ helm install ferriskey-operator charts/ferriskey-operator \
 
 Set `watchNamespaces` to restrict the operator, and its RBAC, to a list of namespaces.
 
+## Verify the image
+
+The image `ghcr.io/ferriskey/ferriskey-operator` is built for amd64 and arm64. It carries an SBOM and a provenance attestation, and is signed with cosign keyless:
+
+```bash
+cosign verify ghcr.io/ferriskey/ferriskey-operator:<tag> \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com \
+  --certificate-identity-regexp '^https://github.com/ferriskey/operator/\.github/workflows/docker\.yaml@'
+```
+
+Each commit on `main` that changes the image publishes `sha-<commit>` and moves `latest`. A `v<version>` tag publishes `<version>` and `sha-<commit>`.
+
 ## Create a cluster
 
 The database Secret must hold the keys `host`, `port`, `dbname`, `user` and `password`. The `<cluster>-app` Secret created by CloudNativePG has them.
